@@ -274,9 +274,9 @@
 
         .state-path:hover,
         .state-path.active-hover {
-            stroke: #38bdf8;
-            stroke-width: 2.5px;
-            filter: brightness(1.08);
+            stroke: #ffffff;
+            stroke-width: 2.6px;
+            filter: brightness(1.12);
         }
 
         .state-label {
@@ -298,13 +298,14 @@
             font-weight: 700;
         }
 
-        .legend-axis text {
-            fill: #cbd5e1;
-            font-size: 12px;
+        .state-legend-item {
+            cursor: pointer;
+            transition: opacity 0.2s ease;
         }
 
-        .legend-axis line {
-            stroke: #64748b;
+        .state-legend-item:hover text {
+            fill: #ffffff;
+            font-weight: 700;
         }
 
         .q4-tooltip {
@@ -460,15 +461,16 @@
             const width = 1120;
             const height = 740;
 
+            // Distinct color assigned to each Australian state & territory
             const stateMeta = {
-                "WA":  { fullName: "Western Australia",            code: "WA",  color: "#5c9ce6", labelOffset: [0, 0] },
-                "NT":  { fullName: "Northern Territory",           code: "NT",  color: "#69c2b0", labelOffset: [0, -10] },
-                "QLD": { fullName: "Queensland",                   code: "Qld", color: "#8c82c9", labelOffset: [0, 12] },
-                "SA":  { fullName: "South Australia",              code: "SA",  color: "#d4b9ad", labelOffset: [0, -16] },
-                "NSW": { fullName: "New South Wales",              code: "NSW", color: "#7bc665", labelOffset: [-12, -6] },
-                "VIC": { fullName: "Victoria",                     code: "Vic", color: "#58b581", labelOffset: [-10, 14] },
-                "TAS": { fullName: "Tasmania",                     code: "Tas", color: "#e6a8d7", labelOffset: [0, 54] },
-                "ACT": { fullName: "Australian Capital Territory", code: "ACT", color: "#e11d48", labelOffset: [-24, -28] }
+                "WA":  { fullName: "Western Australia",            code: "WA",  color: "#06b6d4", labelOffset: [0, 0] },
+                "NT":  { fullName: "Northern Territory",           code: "NT",  color: "#facc15", labelOffset: [0, -10] },
+                "QLD": { fullName: "Queensland",                   code: "Qld", color: "#8b5cf6", labelOffset: [0, 12] },
+                "SA":  { fullName: "South Australia",              code: "SA",  color: "#22c55e", labelOffset: [0, -16] },
+                "NSW": { fullName: "New South Wales",              code: "NSW", color: "#3b82f6", labelOffset: [-12, -6] },
+                "VIC": { fullName: "Victoria",                     code: "Vic", color: "#f97316", labelOffset: [-10, 14] },
+                "TAS": { fullName: "Tasmania",                     code: "Tas", color: "#ec4899", labelOffset: [0, 54] },
+                "ACT": { fullName: "Australian Capital Territory", code: "ACT", color: "#ef4444", labelOffset: [-24, -28] }
             };
 
             const nameToCode = {};
@@ -572,11 +574,6 @@
 
                 const dataByCode = new Map(parsedData.map(d => [d.normCode, d]));
 
-                const maxHosp = d3.max(parsedData, d => d.hospitalisations);
-                const choroplethScale = d3.scaleSequential()
-                    .domain([0, maxHosp * 1.05])
-                    .interpolator(d3.interpolateYlGnBu);
-
                 const mainLandGeo = getMainLandmassGeo(geoData);
                 const projection = d3.geoMercator()
                     .fitExtent([[110, 20], [width - 110, height - 35]], mainLandGeo);
@@ -605,9 +602,7 @@
                     .attr("d", pathGenerator)
                     .attr("fill", d => {
                         const code = getFeatureCode(d);
-                        const stateRecord = dataByCode.get(code);
-                        if (code === "ACT") return "#e11d48";
-                        return stateRecord ? choroplethScale(stateRecord.hospitalisations) : "#475569";
+                        return stateMeta[code] ? stateMeta[code].color : "#475569";
                     })
                     .on("mouseover", function (event, d) {
                         d3.select(this).classed("active-hover", true);
@@ -654,7 +649,7 @@
                     }
                 });
 
-                drawColorLegend(legendGroup, choroplethScale, maxHosp);
+                drawStateLegend(legendGroup);
 
                 function showTooltip(event, feature) {
                     const code = getFeatureCode(feature);
@@ -711,60 +706,67 @@
                     tooltip.classed("visible", false);
                 }
 
-                function drawColorLegend(container, scale, maxVal) {
-                    const legendWidth = 250;
-                    const legendHeight = 14;
-                    const legendX = 40;
-                    const legendY = height - 48;
-
-                    const gradId = "q4-choropleth-gradient";
-                    const linearGrad = defs.append("linearGradient")
-                        .attr("id", gradId)
-                        .attr("x1", "0%")
-                        .attr("x2", "100%")
-                        .attr("y1", "0%")
-                        .attr("y2", "0%");
-
-                    d3.range(0, 1.01, 0.1).forEach(t => {
-                        linearGrad.append("stop")
-                            .attr("offset", `${t * 100}%`)
-                            .attr("stop-color", scale(t * maxVal));
-                    });
+                // State-by-state color legend in the bottom-left corner
+                function drawStateLegend(container) {
+                    const legendOrder = ["WA", "NT", "QLD", "SA", "NSW", "VIC", "TAS", "ACT"];
+                    const boxX = 20;
+                    const boxY = height - 165;
+                    const boxWidth = 455;
+                    const boxHeight = 148;
 
                     const g = container.append("g")
-                        .attr("transform", `translate(${legendX}, ${legendY})`);
+                        .attr("transform", `translate(${boxX}, ${boxY})`);
+
+                    // Subtle dark card behind the legend items
+                    g.append("rect")
+                        .attr("width", boxWidth)
+                        .attr("height", boxHeight)
+                        .attr("rx", 10)
+                        .attr("fill", "#151b26")
+                        .attr("stroke", "#2e3a4f")
+                        .attr("stroke-width", 1);
 
                     g.append("text")
-                        .attr("x", 0)
-                        .attr("y", -10)
+                        .attr("x", 16)
+                        .attr("y", 26)
                         .attr("font-size", "13px")
                         .attr("font-weight", "700")
-                        .attr("fill", "#e2e8f0")
-                        .text("Hospitalisations Volume");
+                        .attr("fill", "#f8fafc")
+                        .text("Australian States & Territories");
 
-                    g.append("rect")
-                        .attr("width", legendWidth)
-                        .attr("height", legendHeight)
-                        .attr("rx", 4)
-                        .style("fill", `url(#${gradId})`)
-                        .style("stroke", "#475569")
-                        .style("stroke-width", 1);
+                    legendOrder.forEach((code, i) => {
+                        const meta = stateMeta[code];
+                        const col = Math.floor(i / 4); // 0 = left column, 1 = right column
+                        const row = i % 4;
+                        const itemX = 16 + col * 212;
+                        const itemY = 44 + row * 24;
 
-                    const legendScale = d3.scaleLinear()
-                        .domain([0, maxVal])
-                        .range([0, legendWidth]);
+                        const item = g.append("g")
+                            .attr("class", "state-legend-item")
+                            .attr("transform", `translate(${itemX}, ${itemY})`)
+                            .on("mouseover", function () {
+                                d3.select(`#state-${code}`).classed("active-hover", true);
+                            })
+                            .on("mouseout", function () {
+                                d3.select(`#state-${code}`).classed("active-hover", false);
+                            });
 
-                    const legendAxis = d3.axisBottom(legendScale)
-                        .tickValues([0, 4000, 8000, maxVal])
-                        .tickFormat(d3.format(",.0f"))
-                        .tickSize(4);
+                        item.append("rect")
+                            .attr("width", 14)
+                            .attr("height", 14)
+                            .attr("rx", 3)
+                            .attr("fill", meta.color)
+                            .attr("stroke", "#0f172a")
+                            .attr("stroke-width", 1);
 
-                    g.append("g")
-                        .attr("class", "legend-axis")
-                        .attr("transform", `translate(0, ${legendHeight})`)
-                        .call(legendAxis)
-                        .select(".domain")
-                        .remove();
+                        item.append("text")
+                            .attr("x", 22)
+                            .attr("y", 11.5)
+                            .attr("font-size", "12.5px")
+                            .attr("font-weight", "500")
+                            .attr("fill", "#cbd5e1")
+                            .text(meta.fullName);
+                    });
                 }
             });
         })();
